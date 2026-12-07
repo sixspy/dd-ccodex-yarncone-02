@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from backend.auth import require_user
 from backend.cones import service as cone_svc
+from backend.outbound.colorfast import record_colorfast_return
 
 router = APIRouter(prefix="/api/cones", tags=["cones"])
 
@@ -27,6 +28,11 @@ class VatHangBody(BaseModel):
 class DualStampBody(BaseModel):
     dye_stamp_ok: bool
     cone_stamp_ok: bool
+
+
+class ColorfastReturnBody(BaseModel):
+    strip_lot_code: str = Field(max_length=40)
+    returned_by: str = Field(min_length=1, max_length=40)
 
 
 @router.get("")
@@ -101,6 +107,18 @@ def post_dual_stamp(lot_id: int, body: DualStampBody, request: Request, _user=De
     try:
         return cone_svc.mark_finished_dual_stamp(
             lot_id, body.dye_stamp_ok, body.cone_stamp_ok, user["display_name"]
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{lot_id}/colorfast-return")
+def post_colorfast_return(lot_id: int, body: ColorfastReturnBody, _user=Depends(require_user)):
+    try:
+        return record_colorfast_return(
+            lot_id,
+            strip_lot_code=body.strip_lot_code,
+            returned_by=body.returned_by,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

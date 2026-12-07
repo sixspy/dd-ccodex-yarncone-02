@@ -35,6 +35,15 @@
     },
     mounted() {
       this.trySession();
+      // 任一接口 401（含登录过期）立即退回登录页，过期会话不允许任何盖章动作。
+      this._onUnauth = () => {
+        this.authed = false;
+        this.user = null;
+      };
+      window.addEventListener("yarncone:unauthorized", this._onUnauth);
+    },
+    beforeUnmount() {
+      window.removeEventListener("yarncone:unauthorized", this._onUnauth);
     },
     template: `
       <div v-if="!authed">

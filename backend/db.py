@@ -74,15 +74,38 @@ CREATE TABLE IF NOT EXISTS outbound_slips (
     dye_stamp_ok INTEGER NOT NULL DEFAULT 0,
     cone_stamp_ok INTEGER NOT NULL DEFAULT 0,
     signed_at TEXT,
+    signed_by TEXT,
     released INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS colorfast_samples (
+    id INTEGER PRIMARY KEY,
+    lot_id INTEGER NOT NULL UNIQUE,
+    strip_lot_code TEXT NOT NULL,
+    returned_by TEXT NOT NULL,
+    returned_at TEXT NOT NULL,
+    FOREIGN KEY (lot_id) REFERENCES yarn_lots(id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_outbound_one_live_slip_per_lot
+ON outbound_slips(lot_id) WHERE released = 1;
 '''
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    """老库平滑补列/补表，冷启动与既有 data/yarncone.db 都能升级。"""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(outbound_slips)").fetchall()}
+    if "signed_by" not in cols:
+        conn.execute("ALTER TABLE outbound_slips ADD COLUMN signed_by TEXT")
+
+
 def _connect(path: Path | None = None) -> sqlite3.Connection:
-    conn = sqlite3.connect(path or db_path(), check_same_thread=False)
+    conn = sqlite3.connect(
+        path or db_path(), check_same_thread=False, timeout=15.0
+    )
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=15000")
     return conn
 
 
@@ -102,6 +125,7 @@ def session(path: Path | None = None) -> Iterator[sqlite3.Connection]:
 def init_db(path: Path | None = None) -> None:
     with session(path) as conn:
         conn.executescript(_SCHEMA)
+        _migrate(conn)
 
 
 def utc_now() -> str:

@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from backend.auth import require_user
 from backend.outbound import service as outbound_svc
+from backend.outbound.colorfast import gate_for_lot
 
 router = APIRouter(prefix="/api/outbound", tags=["outbound"])
 
@@ -24,6 +25,11 @@ class PrintTwistBody(BaseModel):
 @router.get("/slips")
 def get_slips(_user=Depends(require_user)):
     return {"items": outbound_svc.list_slips()}
+
+
+@router.get("/gate/{lot_id}")
+def get_gate(lot_id: int, _user=Depends(require_user)):
+    return gate_for_lot(lot_id)
 
 
 @router.post("/sign")

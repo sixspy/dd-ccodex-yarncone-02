@@ -1,4 +1,6 @@
 (function () {
+  // 边界：染缸页只管开染程/结案，禁止放置任何出库盖签控件或调用 signOutbound。
+  // 盖骑缝出库签只认出库签台（OutboundDesk），且须色牢布条本批回齐。
   window.VatDeck = {
     data() {
       return { vats: [], lots: [], lotPick: null, err: "", msg: "" };

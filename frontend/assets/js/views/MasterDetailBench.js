@@ -18,6 +18,9 @@
         search: "",
         err: "",
         loading: false,
+        gate: null,
+        returnBy: "",
+        returnMsg: "",
       };
     },
     computed: {
@@ -52,10 +55,31 @@
       },
       async selectLot(id) {
         this.selectedId = id;
+        this.err = "";
+        this.returnMsg = "";
         try {
-          const [d, t] = await Promise.all([YarnApi.getCone(id), YarnApi.getTimeline(id)]);
+          const [d, t, g] = await Promise.all([
+            YarnApi.getCone(id),
+            YarnApi.getTimeline(id),
+            YarnApi.outboundGate(id),
+          ]);
           this.detail = d;
           this.timeline = (t.events || []).slice().reverse();
+          this.gate = g;
+        } catch (e) {
+          this.err = e.message;
+        }
+      },
+      async registerColorfastReturn() {
+        if (!this.selectedId) return;
+        this.err = "";
+        this.returnMsg = "";
+        const code = this.detail.lot.lot_code;
+        try {
+          await YarnApi.returnColorfast(this.selectedId, code, this.returnBy.trim());
+          this.returnMsg = "布条 " + code + " 已同框回样，回样人 " + this.returnBy.trim();
+          this.returnBy = "";
+          await this.selectLot(this.selectedId);
         } catch (e) {
           this.err = e.message;
         }
@@ -97,6 +121,25 @@
                 <span class="k">染缸</span><span>{{ detail.lot.vat_code || '—' }}</span>
                 <span class="k">络筒闸门</span>
                 <span>{{ detail.winding_gate.allowed ? '可上络筒' : detail.winding_gate.reason }}</span>
+                <span class="k">色牢布条</span>
+                <span>
+                  <template v-if="gate && gate.colorfast_sample">
+                    已回 · 布条批号 {{ gate.colorfast_sample.strip_lot_code }} · 回样人 {{ gate.colorfast_sample.returned_by }}
+                  </template>
+                  <template v-else>未回（禁盖出库签）</template>
+                </span>
+                <span class="k">可出库灯</span>
+                <span><span :class="gate && gate.can_sign ? 'badge' : 'badge badge-warn'">
+                  {{ gate && gate.can_sign ? '可出库' : (gate ? gate.blockers.join('、') : '加载中') }}
+                </span></span>
+              </div>
+              <div v-if="gate && !gate.colorfast_sample" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <label style="font-size:0.85rem">回样人</label>
+                <input v-model="returnBy" placeholder="回样人姓名" style="padding:6px;border-radius:8px;border:1px solid var(--cream-200)" />
+                <button class="btn" style="background:var(--cream-200)"
+                        :disabled="!returnBy.trim()"
+                        @click="registerColorfastReturn">登记本批布条回样（{{ detail.lot.lot_code }}）</button>
+                <span style="color:var(--ok);font-size:0.85rem" v-if="returnMsg">{{ returnMsg }}</span>
               </div>
               <p class="err" v-if="err">{{ err }}</p>
             </div>

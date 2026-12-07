@@ -19,6 +19,7 @@ def load_seed(path: Path | None = None) -> dict[str, Any]:
         conn.execute("DELETE FROM dye_timeline")
         conn.execute("DELETE FROM tension_readings")
         conn.execute("DELETE FROM outbound_slips")
+        conn.execute("DELETE FROM colorfast_samples")
         conn.execute("DELETE FROM yarn_lots")
         conn.execute("DELETE FROM vat_registry")
         for vat in data.get("vats", []):
@@ -76,6 +77,22 @@ def load_seed(path: Path | None = None) -> dict[str, Any]:
                         ev.get("actor", "seed"),
                     ),
                 )
+        # 色牢布条与纱批号同框留底：只给已回样（colorfast_pending=0）的批补布条；
+        # 待回批（如雾纱米 YC-2604-12）不得有布条记录。
+        for lot in data.get("lots", []):
+            if lot.get("colorfast_pending", False):
+                continue
+            lid = lot_id_map[lot["lot_code"]]
+            conn.execute(
+                "INSERT INTO colorfast_samples(lot_id,strip_lot_code,returned_by,returned_at) "
+                "VALUES(?,?,?,?)",
+                (
+                    lid,
+                    lot["lot_code"],
+                    "质检回样",
+                    lot.get("created_at") or utc_now(),
+                ),
+            )
         for vat in data.get("vats", []):
             occ_code = vat.get("occupied_lot_code")
             if occ_code and occ_code in lot_id_map:

@@ -22,6 +22,9 @@
       <div class="login-card">
         <h2>络筒染色纱批台</h2>
         <p style="color:var(--muted);font-size:0.9rem">主从分栏 · 染程时间线</p>
+        <p style="color:var(--muted);font-size:0.8rem">
+          会话过期后须重新登录；出库盖签只认真实登录会话，不接受代输口令。
+        </p>
         <div class="field">
           <label>工号</label>
           <input v-model="username" autocomplete="username" />
